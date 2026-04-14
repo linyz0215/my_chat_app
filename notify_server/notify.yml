@@ -1,0 +1,8 @@
+server:
+  port: 6687
+  db_url: "postgres://linyz@localhost/chat1"
+auth:
+    pk: |
+      -----BEGIN PUBLIC KEY-----
+      MCowBQYDK2VwAyEAv9KlKsque4dj6HZcCgZL6pcNhMG6eAAUssvcPyBRe0o=
+      -----END PUBLIC KEY-----

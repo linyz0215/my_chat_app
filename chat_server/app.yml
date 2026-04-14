@@ -1,0 +1,13 @@
+server:
+  port: 6688
+  db_url: "postgres://linyz@localhost/chat1"
+  base_dir: "/tmp/PRACTISE_CHAT"
+auth:
+  pk: |
+    -----BEGIN PUBLIC KEY-----
+    MCowBQYDK2VwAyEAv9KlKsque4dj6HZcCgZL6pcNhMG6eAAUssvcPyBRe0o=
+    -----END PUBLIC KEY-----
+  sk: |
+    -----BEGIN PRIVATE KEY-----
+    MC4CAQAwBQYDK2VwBCIEICp/UqegK9C/l4USokMQovZj4CaNLWroEN9uWDXoCGrG
+    -----END PRIVATE KEY-----

@@ -1,0 +1,164 @@
+@localhost = 127.0.0.1:6688
+###
+# @name linyz_signup
+POST http://{{localhost}}/signup
+Content-Type: application/json
+
+{
+    "username": "linyz",
+    "email": "linyz2024@shanghaitech.edu.cn",
+    "password": "123456"
+}
+
+###
+POST http://{{localhost}}/signup
+Content-Type: application/json
+
+{
+    "username": "uu",
+    "email": "btou66@gmail.com",
+    "password": "123456"
+}
+
+###
+POST http://{{localhost}}/signup
+Content-Type: application/json
+
+{
+    "username": "tom",
+    "email": "tom@gmail.com",
+    "password": "123456"
+}
+
+###
+# @name linyz_token
+POST http://{{localhost}}/signin
+Content-Type: application/json
+
+{
+    "email": "linyz2024@shanghaitech.edu.cn",
+    "password": "123456"
+}
+
+###
+
+# @name uu_token
+POST http://{{localhost}}/signin
+Content-Type: application/json
+
+{
+    "email": "btou66@gmail.com",
+    "password": "123456"
+}
+###
+# @name tom_token
+POST http://{{localhost}}/signin
+Content-Type: application/json
+
+{
+    "email": "tom@gmail.com",
+    "password": "123456"
+}
+
+###
+POST http://{{localhost}}/chat/create_chat
+Content-Type: application/json
+Authorization: Bearer {{linyz_token.response.body.token}}
+
+{
+    "chatname": "linyz_chat",
+    "type": "group"
+}
+
+###
+POST http://{{localhost}}/chat/create_chat
+Content-Type: application/json
+Authorization: Bearer {{uu_token.response.body.token}}      
+
+{
+    "chatname": "uu_chat",
+    "type": "group"
+}
+
+###
+GET http://{{localhost}}/chat/list_chat
+Authorization: Bearer {{linyz_token.response.body.token}}
+
+###
+PATCH http://{{localhost}}/chat/join_chat/3
+Authorization: Bearer {{uu_token.response.body.token}}
+
+###
+PATCH http://{{localhost}}/chat/join_chat/2
+Authorization: Bearer {{linyz_token.response.body.token}}
+
+
+###
+GET http://{{localhost}}/chat/2
+Authorization: Bearer {{uu_token.response.body.token}}
+
+###
+PATCH http://{{localhost}}/chat/2
+Authorization: Bearer {{linyz_token.response.body.token}}
+
+###
+PATCH http://{{localhost}}/chat/1
+Authorization: Bearer {{uu_token.response.body.token}}
+
+###
+PATCH http://{{localhost}}/chat/1
+Authorization: Bearer {{linyz_token.response.body.token}}
+
+###
+PATCH http://{{localhost}}/chat/join_chat/2
+Authorization: Bearer {{tom_token.response.body.token}}
+
+###
+POST http://{{localhost}}/chat/upload/3
+Authorization: Bearer {{linyz_token.response.body.token}}
+Content-Type: multipart/form-data; boundary=MyBoundary
+
+--MyBoundary
+Content-Disposition: form-data; name="file"; filename="cats.png"
+Content-Type: application/octet-stream
+
+< /Users/linyz/snapshot/cats.png
+--MyBoundary
+Content-Disposition: form-data; name="file"; filename="hello.txt"
+
+Hello, this is a text file.
+--MyBoundary--
+
+###
+GET http://{{localhost}}/chat/files/2/2/2/116/544/8a23b0408bf7df190550192193988d592e.png
+Authorization: Bearer {{uu_token.response.body.token}}
+###
+POST http://{{localhost}}/chat/3
+Authorization: Bearer {{linyz_token.response.body.token}}
+Content-Type: application/json
+
+{
+    "content": "Hello, this is a message with files.",
+    "files": [
+        "3/1/116/544/8a23b0408bf7df190550192193988d592e.png",
+  "3/1/5ef/032/2c893f938dd41fb302ac665891272fb630.txt"
+    ]
+}
+
+###
+
+POST http://{{localhost}}/chat/3
+Authorization: Bearer {{uu_token.response.body.token}}
+Content-Type: application/json
+
+{
+    "content": "Hello, this is a message with no file.",
+    "files": [
+    ]
+}
+
+###
+GET http://{{localhost}}/chat/list_message/3?last_id=7&limit=5
+Authorization: Bearer {{uu_token.response.body.token}}
+
+###
