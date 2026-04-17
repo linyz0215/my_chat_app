@@ -35,3 +35,39 @@ CREATE TRIGGER update_to_message_trigger
 AFTER INSERT OR UPDATE ON Messages
 FOR EACH ROW
 EXECUTE FUNCTION update_message_change();
+
+CREATE OR REPLACE FUNCTION update_presence_change()
+    RETURNS TRIGGER 
+    AS $$
+    DECLARE USERS bigint[];
+    DECLARE CHATS bigint[];
+    DECLARE TARGET_USER_ID bigint;
+BEGIN
+    TARGET_USER_ID := COALESCE(NEW.user_id, OLD.user_id);
+
+    SELECT COALESCE(array_agg(DISTINCT member_id), '{}') INTO USERS
+    FROM Chat, unnest(members) AS member_id
+    WHERE TARGET_USER_ID = ANY(members);
+
+    SELECT COALESCE(array_agg(id), '{}') INTO CHATS
+    FROM Chat
+    WHERE TARGET_USER_ID = ANY(members);
+
+    PERFORM pg_notify(
+        'presence_events',
+        json_build_object(
+            'user_id', TARGET_USER_ID,
+            'users', USERS,
+            'chats', CHATS
+        )::TEXT
+    );
+
+    RETURN COALESCE(NEW, OLD);
+END;
+    $$ 
+    LANGUAGE plpgsql;
+
+CREATE TRIGGER update_to_presence_trigger
+AFTER INSERT OR UPDATE OR DELETE ON UserPresence
+FOR EACH ROW
+EXECUTE FUNCTION update_presence_change();

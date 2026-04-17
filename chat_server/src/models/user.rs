@@ -30,6 +30,14 @@ pub struct SigninResponse {
     pub token: String,
 }
 
+
+#[derive(Serialize, sqlx::FromRow, Debug)]
+pub struct UserPresence {
+    pub id: i64,
+    pub username: String,
+    pub online: bool,
+}
+
 impl SignupRequest {
     pub async fn create_user(&self, state: AppState) -> Result<User, AppError> {
         if let Ok(Some(_user)) = state.fetch_user_by_email(self.email.clone()).await {
@@ -98,5 +106,58 @@ impl AppState {
         .fetch_optional(&self.pool)
         .await?;
         Ok(res)
+    }
+
+    pub async fn fetch_users_by_ids(&self, ids: &[i64]) -> Result<Vec<User>, AppError> {
+        let users = sqlx::query_as::<_, User>(
+            r#"
+            SELECT * FROM Users WHERE id = ANY($1)
+            "#,
+        )
+        .bind(ids)
+        .fetch_all(&self.pool)
+        .await?;
+        Ok(users)
+    }
+
+
+    pub async fn upsert_presence(&self, user_id: i64) -> Result<(), AppError> {
+        sqlx::query(
+            r#"
+            INSERT INTO UserPresence (user_id, last_seen_at) VALUES ($1, CURRENT_TIMESTAMP)
+            ON CONFLICT (user_id) DO UPDATE SET last_seen_at = CURRENT_TIMESTAMP
+            "#
+        )
+        .bind(user_id)
+        .execute(&self.pool)
+        .await?;
+        Ok(())
+    }
+
+    pub async fn delete_presence(&self, user_id: i64) -> Result<(), AppError> {
+        sqlx::query(
+            r#"
+            DELETE FROM UserPresence WHERE user_id = $1
+            "#
+        )
+        .bind(user_id)
+        .execute(&self.pool)
+        .await?;
+        Ok(())
+    }
+
+    pub async fn list_online_users_in_chat(&self, chat_id: i64) -> Result<Vec<UserPresence>, AppError> {
+        let users = sqlx::query_as::<_, UserPresence>(
+            r#"
+            SELECT u.id, u.username, COALESCE(CURRENT_TIMESTAMP - up.last_seen_at < INTERVAL '15 seconds', false) as online
+                FROM Users as u
+                LEFT JOIN UserPresence up ON u.id = up.user_id
+                WHERE u.id in (SELECT unnest(members) FROM Chat WHERE id = $1)
+            "#
+        )
+        .bind(chat_id)
+        .fetch_all(&self.pool)
+        .await?;
+        Ok(users)
     }
 }

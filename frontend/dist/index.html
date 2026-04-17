@@ -193,6 +193,33 @@
         line-height: 1.5;
       }
 
+      .auth-link-row {
+        margin: 0;
+        color: var(--muted);
+        text-align: center;
+        font-weight: 700;
+      }
+
+      .link-button {
+        border: 0;
+        background: transparent;
+        color: var(--green-dark);
+        box-shadow: none;
+        padding: 0;
+        font-weight: 900;
+      }
+
+      .link-button:hover {
+        background: transparent;
+        color: var(--green);
+        transform: none;
+      }
+
+      .signup-only[hidden],
+      .signin-only[hidden] {
+        display: none;
+      }
+
       .app-screen {
         display: none;
       }
@@ -256,15 +283,24 @@
         overflow: auto;
       }
 
+      .account-area {
+        position: relative;
+        margin: 12px;
+      }
+
       .account-strip {
+        width: 100%;
         display: block;
         margin: 12px;
+        margin: 0;
         padding: 13px 14px;
         border-top: 1px solid rgba(255, 255, 255, 0.62);
         border: 1px solid rgba(255, 255, 255, 0.66);
         border-radius: 8px;
         background: rgba(255, 255, 255, 0.42);
         backdrop-filter: blur(18px) saturate(1.3);
+        box-shadow: none;
+        text-align: left;
       }
 
       .account-strip span {
@@ -277,6 +313,36 @@
       .account-strip span {
         color: var(--muted);
         font-size: 13px;
+      }
+
+      .account-menu {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: calc(100% + 10px);
+        display: grid;
+        gap: 10px;
+        border: 1px solid rgba(255, 255, 255, 0.72);
+        border-radius: 8px;
+        background: rgba(255, 255, 255, 0.76);
+        backdrop-filter: blur(22px) saturate(1.35);
+        box-shadow: var(--shadow);
+        padding: 12px;
+        z-index: 35;
+      }
+
+      .account-menu[hidden] {
+        display: none;
+      }
+
+      .account-menu p {
+        margin: 0;
+        overflow: hidden;
+        color: var(--muted);
+        font-size: 13px;
+        font-weight: 800;
+        text-overflow: ellipsis;
+        white-space: nowrap;
       }
 
       .chat-item {
@@ -449,6 +515,19 @@
       .message-meta {
         font-size: 12px;
         margin-bottom: 6px;
+      }
+
+      .presence-dot {
+        width: 8px;
+        height: 8px;
+        display: inline-block;
+        border-radius: 99px;
+        background: var(--coral);
+        vertical-align: 1px;
+      }
+
+      .presence-dot.online {
+        background: var(--green);
       }
 
       .message-content {
@@ -880,11 +959,15 @@
         <img src="/assets/cat-stretch-3WJXMBbj.jpg" alt="">
         <img src="/assets/cat-perch-hxLwTkPw.jpg" alt="">
       </div>
-      <form id="signin-form" class="login-card">
+      <form id="auth-form" class="login-card">
         <div>
-          <h1>Chat Console</h1>
-          <p>Sign in to load your chats and start listening for live updates.</p>
+          <h1 id="auth-title">Chat Console</h1>
+          <p id="auth-copy">Sign in to load your chats and start listening for live updates.</p>
         </div>
+        <label class="signup-only" hidden>
+          Username
+          <input id="username" name="username" value="">
+        </label>
         <label>
           Email
           <input id="email" name="email" value="linyz2024@shanghaitech.edu.cn">
@@ -893,7 +976,15 @@
           Password
           <input id="password" name="password" type="password" value="123456">
         </label>
-        <button type="submit">Sign in</button>
+        <button id="auth-submit" type="submit">Sign in</button>
+        <p class="auth-link-row signin-only">
+          Not registered yet?
+          <button id="show-signup" class="link-button" type="button">Sign up</button>
+        </p>
+        <p class="auth-link-row signup-only" hidden>
+          Already have an account?
+          <button id="show-signin" class="link-button" type="button">Sign in</button>
+        </p>
       </form>
     </section>
 
@@ -902,8 +993,14 @@
       <aside class="sidebar">
         <section id="chat-list" class="chat-list" aria-label="Chat list"></section>
 
-        <section class="account-strip">
-          <span id="account-email">Waiting for session</span>
+        <section class="account-area">
+          <button id="account-button" class="account-strip" type="button">
+            <span id="account-email">Waiting for session</span>
+          </button>
+          <section id="account-menu" class="account-menu" hidden>
+            <p id="account-menu-email">Waiting for session</p>
+            <button id="signout-button" class="danger" type="button">Exit</button>
+          </section>
         </section>
       </aside>
 
@@ -1024,6 +1121,10 @@
       const statusDot = document.querySelector("#status-dot");
       const statusText = document.querySelector("#status-text");
       const accountEmail = document.querySelector("#account-email");
+      const accountButton = document.querySelector("#account-button");
+      const accountMenu = document.querySelector("#account-menu");
+      const accountMenuEmail = document.querySelector("#account-menu-email");
+      const signoutButton = document.querySelector("#signout-button");
       const activeChatTitle = document.querySelector("#active-chat-title");
       const activeChatSubtitle = document.querySelector("#active-chat-subtitle");
       const messageForm = document.querySelector("#message-form");
@@ -1042,9 +1143,13 @@
       let source;
       let chats = [];
       let currentUser;
+      let sessionToken = sessionStorage.getItem("chat_token");
+      let authMode = "signin";
       let activeChatId = null;
       let selectedFiles = [];
       let previewObjectUrl;
+      let heartbeatTimer;
+      const usersById = new Map();
       const messagesByChat = new Map();
       const pagingByChat = new Map();
       let confirmResolver;
@@ -1105,9 +1210,54 @@
 
       const fileUrl = (chatId, path) => `/api/chat/files/${chatId}/${path}`;
 
+      const senderName = (senderId) => {
+        if (currentUser?.id === senderId) {
+          return "You";
+        }
+        return usersById.get(senderId)?.username ?? `User ${senderId}`;
+      };
+
+      const senderPresenceClass = (senderId) => {
+        if (currentUser?.id === senderId) {
+          return "";
+        }
+        const user = usersById.get(senderId);
+        if (!user || typeof user.online !== "boolean") {
+          return "";
+        }
+        return user.online ? "online" : "offline";
+      };
+
+      const presenceDot = (status) => {
+        if (!status) {
+          return "";
+        }
+        return `<span class="presence-dot ${status}" aria-label="${status}"></span>`;
+      };
+
+      const updateActiveChatSubtitle = () => {
+        activeChatSubtitle.textContent = "";
+      };
+
       const setStatus = (text, connected) => {
         statusText.textContent = text;
         statusDot.classList.toggle("connected", connected);
+      };
+
+      const setAuthMode = (mode) => {
+        authMode = mode;
+        const isSignup = mode === "signup";
+        document.querySelector("#auth-title").textContent = isSignup ? "Create account" : "Chat Console";
+        document.querySelector("#auth-copy").textContent = isSignup
+          ? "Pick a username and start chatting."
+          : "Sign in to load your chats and start listening for live updates.";
+        document.querySelector("#auth-submit").textContent = isSignup ? "Sign up" : "Sign in";
+        document.querySelectorAll(".signup-only").forEach((element) => {
+          element.hidden = !isSignup;
+        });
+        document.querySelectorAll(".signin-only").forEach((element) => {
+          element.hidden = isSignup;
+        });
       };
 
       const openChatDrawer = () => {
@@ -1297,10 +1447,12 @@
           item.className = `message${isMine ? " mine" : ""}`;
           const when = message.timestamp ? new Date(message.timestamp).toLocaleString() : "";
           const displayContent = message.content?.trim() ? message.content : "";
+          const presence = senderPresenceClass(message.sender_id);
+          const metaText = [senderName(message.sender_id), when].filter(Boolean).join(" · ");
           item.innerHTML = `
             <span class="avatar emoji-avatar" aria-hidden="true">${isMine ? "🐱" : "🐾"}</span>
             <div class="bubble">
-              <p class="message-meta">${isMine ? "You" : `User ${message.sender_id}`}${when ? ` · ${when}` : ""}</p>
+              <p class="message-meta">${escapeHtml(metaText)} ${presenceDot(presence)}</p>
               ${displayContent ? `<p class="message-content">${escapeHtml(displayContent)}</p>` : ""}
               ${renderMessageFiles(message)}
             </div>
@@ -1343,7 +1495,7 @@
       const setActiveChat = (chat) => {
         activeChatId = chat.id;
         activeChatTitle.textContent = chat.chatname;
-        activeChatSubtitle.textContent = "";
+        updateActiveChatSubtitle();
         messageForm.hidden = false;
         exitActiveChat.hidden = false;
         messageInput.value = "";
@@ -1352,6 +1504,7 @@
         document.querySelector("#join-chat-id").value = chat.id;
         renderChats();
         renderMessages();
+        loadChatPresence(chat.id);
         loadMessages(chat.id).then(scrollMessagesToBottom);
       };
 
@@ -1370,6 +1523,16 @@
             renderMessages();
           }
           renderChats();
+          updateActiveChatSubtitle();
+        }
+      }
+
+      async function loadChatPresence(chatId) {
+        const { response, data } = await requestJson("list chat presence", `/api/chat/members_presence/${chatId}`);
+        if (response.ok && Array.isArray(data)) {
+          data.forEach((user) => usersById.set(user.id, user));
+          updateActiveChatSubtitle();
+          renderMessages();
         }
       }
 
@@ -1412,12 +1575,17 @@
       }
 
       async function requestJson(label, path, options = {}) {
+        const headers = {
+          ...(options.headers ?? {}),
+        };
+        if (sessionToken) {
+          headers.Authorization = `Bearer ${sessionToken}`;
+        }
+
         const response = await fetch(path, {
           credentials: "include",
           ...options,
-          headers: {
-            ...(options.headers ?? {}),
-          },
+          headers,
         });
         const text = await response.text();
         let data = null;
@@ -1430,6 +1598,73 @@
         }
         return { response, data };
       }
+
+      async function sendHeartbeat() {
+        if (!sessionToken) {
+          return;
+        }
+
+        await requestJson("heartbeat", "/api/presence/heartbeat", {
+          method: "POST",
+        });
+
+        if (activeChatId) {
+          loadChatPresence(activeChatId);
+        }
+      }
+
+      const startHeartbeat = () => {
+        stopHeartbeat();
+        sendHeartbeat();
+        heartbeatTimer = setInterval(sendHeartbeat, 5_000);
+      };
+
+      const stopHeartbeat = () => {
+        if (heartbeatTimer) {
+          clearInterval(heartbeatTimer);
+          heartbeatTimer = null;
+        }
+      };
+
+      const closeSession = () => {
+        stopHeartbeat();
+        if (source) {
+          source.close();
+          source = null;
+        }
+
+        sessionStorage.removeItem("chat_token");
+        sessionToken = null;
+        currentUser = null;
+        chats = [];
+        activeChatId = null;
+        selectedFiles = [];
+        usersById.clear();
+        messagesByChat.clear();
+        pagingByChat.clear();
+        accountMenu.hidden = true;
+        accountEmail.textContent = "Waiting for session";
+        accountMenuEmail.textContent = "Waiting for session";
+        activeChatTitle.textContent = "";
+        activeChatSubtitle.textContent = "";
+        messageForm.hidden = true;
+        exitActiveChat.hidden = true;
+        setStatus("Offline", false);
+        renderPendingFiles();
+        renderChats();
+        renderMessages();
+        appScreen.classList.remove("active");
+        loginScreen.style.display = "grid";
+      };
+
+      const signOut = async () => {
+        if (sessionToken) {
+          await requestJson("signout", "/api/signout", {
+            method: "POST",
+          });
+        }
+        closeSession();
+      };
 
       async function uploadSelectedFiles(chatId) {
         if (!selectedFiles.length) {
@@ -1507,7 +1742,8 @@
           return;
         }
 
-        source = new EventSource("/events", {
+        const eventPath = sessionToken ? `/events?token=${encodeURIComponent(sessionToken)}` : "/events";
+        source = new EventSource(eventPath, {
           withCredentials: true,
         });
 
@@ -1546,37 +1782,73 @@
             scrollMessagesToBottom();
           }
         });
+
+        source.addEventListener("PresenceChanged", (event) => {
+          const payload = JSON.parse(event.data);
+          const presence = payload?.PresenceChanged;
+          if (!presence || !activeChatId || !presence.chats?.includes(activeChatId)) {
+            return;
+          }
+          loadChatPresence(activeChatId);
+        });
       }
 
-      document.querySelector("#signin-form").addEventListener("submit", async (event) => {
+      document.querySelector("#auth-form").addEventListener("submit", async (event) => {
         event.preventDefault();
+        const username = document.querySelector("#username").value.trim();
         const email = document.querySelector("#email").value;
         const password = document.querySelector("#password").value;
+        const isSignup = authMode === "signup";
 
-        const { response, data } = await requestJson("signin", "/api/signin", {
+        if (isSignup && !username) {
+          await askConfirm("Please enter a username", {
+            title: "Missing username",
+            acceptText: "OK",
+            showCancel: false,
+            danger: false,
+          });
+          return;
+        }
+
+        const { response, data } = await requestJson(isSignup ? "signup" : "signin", isSignup ? "/api/signup" : "/api/signin", {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
           },
-          body: JSON.stringify({ email, password }),
+          body: JSON.stringify(isSignup ? { username, email, password } : { email, password }),
         });
 
         if (response.ok) {
-          currentUser = decodeTokenUser(data?.token);
-          accountEmail.textContent = email;
+          sessionToken = data.token;
+          sessionStorage.setItem("chat_token", sessionToken);
+          currentUser = decodeTokenUser(sessionToken);
+          if (currentUser) {
+            usersById.set(currentUser.id, currentUser);
+          }
+          accountEmail.textContent = currentUser?.email ?? email;
+          accountMenuEmail.textContent = currentUser?.email ?? email;
           loginScreen.style.display = "none";
           appScreen.classList.add("active");
           connectEvents();
+          startHeartbeat();
           refreshChats();
         } else {
-          await askConfirm("Wrong password or wrong email", {
-            title: "Sign in failed",
+          await askConfirm(data?.error || (isSignup ? "Sign up failed" : "Wrong password or wrong email"), {
+            title: isSignup ? "Sign up failed" : "Sign in failed",
             acceptText: "OK",
             showCancel: false,
             danger: false,
           });
         }
       });
+
+      document.querySelector("#show-signin").addEventListener("click", () => setAuthMode("signin"));
+      document.querySelector("#show-signup").addEventListener("click", () => setAuthMode("signup"));
+
+      accountButton.addEventListener("click", () => {
+        accountMenu.hidden = !accountMenu.hidden;
+      });
+      signoutButton.addEventListener("click", signOut);
 
       openChatDrawerButton.addEventListener("click", openChatDrawer);
       document.querySelector("#close-chat-drawer").addEventListener("click", closeChatDrawer);
@@ -1634,6 +1906,14 @@
       fileInput.addEventListener("change", () => {
         selectedFiles = Array.from(fileInput.files ?? []);
         renderPendingFiles();
+      });
+
+      messageInput.addEventListener("keydown", async (event) => {
+        if (event.key !== "Enter" || event.shiftKey) {
+          return;
+        }
+        event.preventDefault();
+        await sendActiveMessage();
       });
 
       pendingFiles.addEventListener("click", (event) => {

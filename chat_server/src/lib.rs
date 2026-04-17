@@ -20,7 +20,7 @@ use sqlx::PgPool;
 use crate::{
     error::AppError,
     handlers::{
-        create_chat_handler, exit_chat_handler, file_handler, get_chat_handler, join_chat_handler, list_chat_handler, list_message_handler, send_message_handler, signin_handler, signup_handler, upload_handler
+        create_chat_handler, exit_chat_handler, file_handler, get_chat_handler, heartbeat_handler, join_chat_handler, list_chat_handler, list_chat_members_handler, list_message_handler, list_online_users_handler, send_message_handler, signin_handler, signout_handler, signup_handler, upload_handler
     },
     middlewares::{verify_chat, verify_token},
 };
@@ -64,7 +64,9 @@ pub async fn get_router(config: AppConfig) -> Result<Router, AppError> {
                 .patch(exit_chat_handler)
                 .post(send_message_handler),
         )
+        .route("/members/{chat_id}", get(list_chat_members_handler))
         .route("/list_message/{chat_id}", get(list_message_handler))
+        .route("/members_presence/{chat_id}", get(list_online_users_handler))
         .layer(from_fn_with_state(state.clone(), verify_chat))
         .route("/join_chat/{chat_id}", patch(join_chat_handler))
         .route("/create_chat", post(create_chat_handler))
@@ -75,6 +77,8 @@ pub async fn get_router(config: AppConfig) -> Result<Router, AppError> {
 
     let app = Router::new()
         .nest("/chat", chat)
+        .route("/presence/heartbeat", post(heartbeat_handler))
+        .route("/signout", post(signout_handler))
         .layer(from_fn_with_state(state.clone(), verify_token))
         .route("/signin", post(signin_handler))
         .route("/signup", post(signup_handler))

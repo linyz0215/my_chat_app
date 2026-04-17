@@ -58,6 +58,18 @@ pub async fn get_chat_handler(
     }
 }
 
+pub async fn list_chat_members_handler(
+    State(state): State<AppState>,
+    Path(chat_id): Path<i64>,
+) -> Result<impl IntoResponse, AppError> {
+    let chat = state
+        .fetch_chat_by_id(chat_id)
+        .await?
+        .ok_or_else(|| AppError::ChatError(format!("Chat with id {} does not exist", chat_id)))?;
+    let users = state.fetch_users_by_ids(&chat.members).await?;
+    Ok((StatusCode::OK, Json(users)))
+}
+
 pub async fn list_chat_handler(
     Extension(user): Extension<User>,
     State(state): State<AppState>

@@ -15,6 +15,7 @@ pub enum AppEvent {
     AddtoChat(Chat),
     RemoveFromChat(Chat),
     NewMessage(Message),
+    PresenceChanged(PresenceChanged),
 }
 
 pub struct Notification {
@@ -34,10 +35,18 @@ pub struct ChatUpdate {
     new: Option<Chat>,
 }
 
+#[derive(Deserialize, Serialize, Debug)]
+pub struct PresenceChanged {
+    user_id: i64,
+    users: Vec<i64>,
+    chats: Vec<i64>,
+}
+
 pub async fn setup_pg_listener(state: AppState) -> Result<()> {
     let mut listener = PgListener::connect(&state.config.server.db_url).await?;
     listener.listen("chat_events").await?;
     listener.listen("message_events").await?;
+    listener.listen("presence_events").await?;
     let mut stream = listener.into_stream();
     tokio::spawn(async move {
         while let Some(Ok(notif)) = stream.next().await {
@@ -132,6 +141,15 @@ impl Notification {
                 Ok(vec![Self {
                     user_ids,   
                     event: Arc::new(AppEvent::NewMessage(payload.message)),
+                }])
+            }
+            "presence_events" => {
+                let payload: PresenceChanged = serde_json::from_str(payload)?;
+                let user_ids = payload.users.iter().copied().collect::<HashSet<i64>>();
+
+                Ok(vec![Self {
+                    user_ids,
+                    event: Arc::new(AppEvent::PresenceChanged(payload)),
                 }])
             }
             _ => bail!("Unknown notification channel"),

@@ -19,6 +19,8 @@ pub async fn verify_token(State(state): State<AppState>, req: Request, next: Nex
         TypedHeader::<Authorization<Bearer>>::from_request_parts(&mut parts, &state).await
     {
         bearer.token().to_string()
+    } else if let Some(token) = token_from_query(parts.uri.query()) {
+        token
     } else if let Ok(TypedHeader(cookie)) =
         TypedHeader::<Cookie>::from_request_parts(&mut parts, &state).await
     {
@@ -41,4 +43,11 @@ pub async fn verify_token(State(state): State<AppState>, req: Request, next: Nex
     let mut req = Request::from_parts(parts, body);
     req.extensions_mut().insert(user);
     next.run(req).await
+}
+
+fn token_from_query(query: Option<&str>) -> Option<String> {
+    query?
+        .split('&')
+        .find_map(|part| part.strip_prefix("token="))
+        .map(ToString::to_string)
 }

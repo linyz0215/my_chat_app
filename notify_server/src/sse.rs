@@ -33,6 +33,7 @@ pub async fn sse_handler(
                 AppEvent::AddtoChat(_) => "AddToChat",
                 AppEvent::RemoveFromChat(_) => "RemoveFromChat",
                 AppEvent::NewMessage(_) => "NewMessage",
+                AppEvent::PresenceChanged(_) => "PresenceChanged",
             };
             let data = serde_json::to_string(&v).unwrap();
             Ok(Event::default().event(name).data(data))
