@@ -20,7 +20,7 @@ use sqlx::PgPool;
 use crate::{
     error::AppError,
     handlers::{
-        create_chat_handler, exit_chat_handler, file_handler, get_chat_handler, heartbeat_handler, join_chat_handler, list_chat_handler, list_chat_members_handler, list_message_handler, list_online_users_handler, send_message_handler, signin_handler, signout_handler, signup_handler, upload_handler
+        create_chat_handler, exit_chat_handler, file_handler, get_chat_handler, heartbeat_handler, join_chat_handler, list_chat_handler, list_chat_members_handler, list_message_handler, list_online_users_handler, mark_chat_read_handler, send_message_handler, signin_handler, signout_handler, signup_handler, upload_handler
     },
     middlewares::{verify_chat, verify_token},
 };
@@ -67,6 +67,7 @@ pub async fn get_router(config: AppConfig) -> Result<Router, AppError> {
         .route("/members/{chat_id}", get(list_chat_members_handler))
         .route("/list_message/{chat_id}", get(list_message_handler))
         .route("/members_presence/{chat_id}", get(list_online_users_handler))
+        .route("/mark_read/{chat_id}", patch(mark_chat_read_handler))
         .layer(from_fn_with_state(state.clone(), verify_chat))
         .route("/join_chat/{chat_id}", patch(join_chat_handler))
         .route("/create_chat", post(create_chat_handler))

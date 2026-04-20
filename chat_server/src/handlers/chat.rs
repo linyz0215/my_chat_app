@@ -25,6 +25,7 @@ pub async fn create_chat_handler(
     .bind(vec![user.id])
     .fetch_one(&state.pool)
     .await?;
+    state.mark_chat_read(chat.id, user.id).await?;
     Ok((StatusCode::OK, Json(chat)))
 }
 
@@ -76,4 +77,13 @@ pub async fn list_chat_handler(
 ) -> Result<impl IntoResponse, AppError> {
     let chats = state.list_chat(user.id).await?;
     Ok((StatusCode::OK, Json(chats)))
+}
+
+pub async fn mark_chat_read_handler(
+    Extension(user): Extension<User>,
+    State(state): State<AppState>,
+    Path(chat_id): Path<i64>,
+) -> Result<impl IntoResponse, AppError> {
+    state.mark_chat_read(chat_id, user.id).await?;
+    Ok((StatusCode::OK, Json(json!({"message": "Chat marked as read"}))))
 }

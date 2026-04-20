@@ -74,6 +74,7 @@ impl AppState {
         .bind(payload.files)
         .fetch_one(&self.pool)
         .await?;
+        self.mark_chat_read(chat_id, user.id).await?;
         Ok(message)
     }
 

@@ -383,6 +383,22 @@
         margin-top: 3px;
       }
 
+      .unread-badge {
+        min-width: 24px;
+        height: 22px;
+        display: inline-grid;
+        place-items: center;
+        border: 1px solid rgba(255, 255, 255, 0.72);
+        border-radius: 999px;
+        background: linear-gradient(135deg, #ff5d5d, #e8446b);
+        color: #fff;
+        padding: 0 7px;
+        font-size: 12px;
+        font-weight: 900;
+        line-height: 1;
+        box-shadow: 0 8px 18px rgba(232, 68, 107, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+      }
+
       .conversation {
         grid-column: 2;
         min-width: 0;
@@ -413,6 +429,13 @@
       .topbar h2 {
         margin: 0;
         font-size: 22px;
+      }
+
+      .chat-title-line {
+        display: inline-flex;
+        align-items: center;
+        gap: 9px;
+        min-width: 0;
       }
 
       .status {
@@ -528,6 +551,17 @@
 
       .presence-dot.online {
         background: var(--green);
+      }
+
+      .title-presence-dot {
+        width: 10px;
+        height: 10px;
+        flex: 0 0 auto;
+        box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.68);
+      }
+
+      .title-presence-dot[hidden] {
+        display: none;
       }
 
       .message-content {
@@ -1007,7 +1041,10 @@
       <section class="conversation">
         <header class="topbar">
           <div>
-            <h2 id="active-chat-title"></h2>
+            <div class="chat-title-line">
+              <h2 id="active-chat-title"></h2>
+              <span id="active-chat-presence" class="presence-dot title-presence-dot" hidden></span>
+            </div>
             <p class="hint" id="active-chat-subtitle"></p>
           </div>
           <div class="topbar-actions">
@@ -1126,6 +1163,7 @@
       const accountMenuEmail = document.querySelector("#account-menu-email");
       const signoutButton = document.querySelector("#signout-button");
       const activeChatTitle = document.querySelector("#active-chat-title");
+      const activeChatPresence = document.querySelector("#active-chat-presence");
       const activeChatSubtitle = document.querySelector("#active-chat-subtitle");
       const messageForm = document.querySelector("#message-form");
       const messageInput = document.querySelector("#message-input");
@@ -1177,6 +1215,11 @@
 
       const getChatMessages = (chatId) => messagesByChat.get(chatId) ?? [];
 
+      const normalizeChat = (chat, fallbackUnreadCount = 0) => ({
+        ...chat,
+        unread_count: Number(chat.unread_count ?? fallbackUnreadCount),
+      });
+
       const setChatMessages = (chatId, nextMessages) => {
         const unique = new Map();
         nextMessages.forEach((message) => unique.set(message.id, message));
@@ -1217,26 +1260,30 @@
         return usersById.get(senderId)?.username ?? `User ${senderId}`;
       };
 
-      const senderPresenceClass = (senderId) => {
-        if (currentUser?.id === senderId) {
-          return "";
-        }
-        const user = usersById.get(senderId);
-        if (!user || typeof user.online !== "boolean") {
-          return "";
-        }
-        return user.online ? "online" : "offline";
-      };
-
-      const presenceDot = (status) => {
-        if (!status) {
-          return "";
-        }
-        return `<span class="presence-dot ${status}" aria-label="${status}"></span>`;
-      };
-
       const updateActiveChatSubtitle = () => {
         activeChatSubtitle.textContent = "";
+      };
+
+      const updateActiveChatPresence = () => {
+        const activeChat = chats.find((chat) => chat.id === activeChatId);
+        if (!activeChat || !currentUser) {
+          activeChatPresence.hidden = true;
+          activeChatPresence.classList.remove("online");
+          return;
+        }
+
+        const otherMembers = activeChat.members.filter((id) => id !== currentUser.id);
+        if (!otherMembers.length) {
+          activeChatPresence.hidden = true;
+          activeChatPresence.classList.remove("online");
+          return;
+        }
+
+        const hasOnlineMember = otherMembers.some((id) => usersById.get(id)?.online);
+        activeChatPresence.hidden = false;
+        activeChatPresence.classList.toggle("online", hasOnlineMember);
+        activeChatPresence.setAttribute("aria-label", hasOnlineMember ? "Online" : "Offline");
+        activeChatPresence.title = hasOnlineMember ? "Online" : "Offline";
       };
 
       const setStatus = (text, connected) => {
@@ -1347,14 +1394,16 @@
         }
 
         chats.forEach((chat, index) => {
+          const unreadCount = Number(chat.unread_count ?? 0);
           const button = document.createElement("button");
           button.className = `chat-item${chat.id === activeChatId ? " active" : ""}`;
           button.type = "button";
           button.innerHTML = `
             <span class="avatar emoji-avatar" aria-hidden="true">${avatarEmojis[index % avatarEmojis.length]}</span>
             <span>
-              <span class="chat-name">${chat.chatname}</span>
+              <span class="chat-name">${escapeHtml(chat.chatname)}</span>
             </span>
+            ${unreadCount > 0 ? `<span class="unread-badge" aria-label="${unreadCount} unread">${unreadCount > 99 ? "99+" : unreadCount}</span>` : "<span></span>"}
           `;
           button.addEventListener("click", () => {
             setActiveChat(chat);
@@ -1447,12 +1496,11 @@
           item.className = `message${isMine ? " mine" : ""}`;
           const when = message.timestamp ? new Date(message.timestamp).toLocaleString() : "";
           const displayContent = message.content?.trim() ? message.content : "";
-          const presence = senderPresenceClass(message.sender_id);
           const metaText = [senderName(message.sender_id), when].filter(Boolean).join(" · ");
           item.innerHTML = `
             <span class="avatar emoji-avatar" aria-hidden="true">${isMine ? "🐱" : "🐾"}</span>
             <div class="bubble">
-              <p class="message-meta">${escapeHtml(metaText)} ${presenceDot(presence)}</p>
+              <p class="message-meta">${escapeHtml(metaText)}</p>
               ${displayContent ? `<p class="message-content">${escapeHtml(displayContent)}</p>` : ""}
               ${renderMessageFiles(message)}
             </div>
@@ -1470,12 +1518,48 @@
       const upsertChat = (chat) => {
         const index = chats.findIndex((item) => item.id === chat.id);
         if (index >= 0) {
-          chats[index] = chat;
+          const nextChat = normalizeChat(chat, chats[index].unread_count);
+          chats[index] = {
+            ...chats[index],
+            ...nextChat,
+          };
         } else {
-          chats.unshift(chat);
+          const nextChat = normalizeChat(chat);
+          chats.unshift(nextChat);
         }
         renderChats();
       };
+
+      const setChatUnread = (chatId, unreadCount) => {
+        const index = chats.findIndex((chat) => chat.id === chatId);
+        if (index < 0) {
+          return;
+        }
+        chats[index] = {
+          ...chats[index],
+          unread_count: Math.max(0, Number(unreadCount ?? 0)),
+        };
+        renderChats();
+      };
+
+      const incrementChatUnread = (chatId) => {
+        const chat = chats.find((item) => item.id === chatId);
+        if (!chat) {
+          refreshChats();
+          return;
+        }
+        setChatUnread(chatId, Number(chat.unread_count ?? 0) + 1);
+      };
+
+      async function markChatRead(chatId) {
+        setChatUnread(chatId, 0);
+        const { response } = await requestJson("mark chat read", `/api/chat/mark_read/${chatId}`, {
+          method: "PATCH",
+        });
+        if (!response.ok) {
+          refreshChats();
+        }
+      }
 
       const removeChat = (chat) => {
         chats = chats.filter((item) => item.id !== chat.id);
@@ -1483,6 +1567,7 @@
           activeChatId = null;
           activeChatTitle.textContent = "";
           activeChatSubtitle.textContent = "";
+          updateActiveChatPresence();
           messageForm.hidden = true;
           exitActiveChat.hidden = true;
           selectedFiles = [];
@@ -1496,14 +1581,17 @@
         activeChatId = chat.id;
         activeChatTitle.textContent = chat.chatname;
         updateActiveChatSubtitle();
+        updateActiveChatPresence();
         messageForm.hidden = false;
         exitActiveChat.hidden = false;
         messageInput.value = "";
         selectedFiles = [];
         renderPendingFiles();
         document.querySelector("#join-chat-id").value = chat.id;
+        setChatUnread(chat.id, 0);
         renderChats();
         renderMessages();
+        markChatRead(chat.id);
         loadChatPresence(chat.id);
         loadMessages(chat.id).then(scrollMessagesToBottom);
       };
@@ -1511,11 +1599,12 @@
       async function refreshChats() {
         const { response, data } = await requestJson("list chats", "/api/chat/list_chat");
         if (response.ok && Array.isArray(data)) {
-          chats = data;
+          chats = data.map(normalizeChat);
           if (activeChatId && !chats.some((chat) => chat.id === activeChatId)) {
             activeChatId = null;
             activeChatTitle.textContent = "";
             activeChatSubtitle.textContent = "";
+            updateActiveChatPresence();
             messageForm.hidden = true;
             exitActiveChat.hidden = true;
             selectedFiles = [];
@@ -1524,6 +1613,7 @@
           }
           renderChats();
           updateActiveChatSubtitle();
+          updateActiveChatPresence();
         }
       }
 
@@ -1532,7 +1622,7 @@
         if (response.ok && Array.isArray(data)) {
           data.forEach((user) => usersById.set(user.id, user));
           updateActiveChatSubtitle();
-          renderMessages();
+          updateActiveChatPresence();
         }
       }
 
@@ -1647,6 +1737,7 @@
         accountMenuEmail.textContent = "Waiting for session";
         activeChatTitle.textContent = "";
         activeChatSubtitle.textContent = "";
+        updateActiveChatPresence();
         messageForm.hidden = true;
         exitActiveChat.hidden = true;
         setStatus("Offline", false);
@@ -1733,6 +1824,7 @@
         setChatMessages(chatId, [...getChatMessages(chatId), message]);
         getPaging(chatId).loaded = true;
         if (activeChatId === chatId) {
+          setChatUnread(chatId, 0);
           renderMessages();
         }
       };
@@ -1779,7 +1871,10 @@
           const message = getMessageFromEvent(payload);
           appendMessage(message);
           if (activeChatId === message.chat_id) {
+            markChatRead(message.chat_id);
             scrollMessagesToBottom();
+          } else if (message.sender_id !== currentUser?.id) {
+            incrementChatUnread(message.chat_id);
           }
         });
 
