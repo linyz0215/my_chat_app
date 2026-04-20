@@ -88,7 +88,23 @@ postgres://linyz@localhost/chat1
 
 Apply the SQL files in `migrations/` before starting the servers.
 
-### 2. Start the API server
+### 2. Configure JWT keys
+
+JWT signing keys are loaded from environment variables. Do not commit real private keys to Git.
+
+```bash
+export CHAT_AUTH_PUBLIC_KEY="$(cat path/to/ed25519-public.pem)"
+export CHAT_AUTH_PRIVATE_KEY="$(cat path/to/ed25519-private.pem)"
+```
+
+`DATABASE_URL` and `CHAT_BASE_DIR` can also be supplied through environment variables:
+
+```bash
+export DATABASE_URL="postgres://linyz@localhost/chat1"
+export CHAT_BASE_DIR="/tmp/PRACTISE_CHAT"
+```
+
+### 3. Start the API server
 
 ```bash
 cargo run -p chat_server
@@ -100,7 +116,7 @@ By default it listens on:
 http://127.0.0.1:6688
 ```
 
-### 3. Start the notification server
+### 4. Start the notification server
 
 ```bash
 cargo run -p notify_server
@@ -112,7 +128,7 @@ By default it listens on:
 http://127.0.0.1:6687
 ```
 
-### 4. Start the frontend
+### 5. Start the frontend
 
 ```bash
 cd frontend
@@ -155,6 +171,10 @@ server:
 ```
 
 For production, use a persistent server directory such as `/var/lib/linchat/uploads`, a mounted volume, or object storage such as Cloudflare R2, S3, or Supabase Storage.
+
+## Security Notes
+
+The repository should not contain private keys, `.env` files, database passwords, or production service credentials. If a private key was committed before, treat that key as compromised and generate a new key pair before using the app again.
 
 ## Roadmap Ideas
 
