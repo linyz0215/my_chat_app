@@ -48,7 +48,7 @@ pub async fn signout_handler(
     Extension(user): Extension<User>,
     State(state): State<AppState>,
 ) -> Result<impl IntoResponse, AppError> {
-    state.delete_presence(user.id).await?;
+    state.delete_presence(user.id).await?;//删除在线状态
     Ok((StatusCode::OK, Json(json!("Signout successfully"))))
 }
 

@@ -158,26 +158,26 @@ impl Notification {
 }
 
 
-pub fn get_user_ids_from_chat(old: Option<&Chat>, new: Option<&Chat>) -> HashSet<i64> {
-    match (old, new) {
-        (Some(old), Some(new)) => {
-            let old = old.members.iter().map(|member| *member).collect::<HashSet<i64>>();
-            let new = new.members.iter().map(|member| *member).collect::<HashSet<i64>>();
-            if old == new {
-                return HashSet::new();
-            }
-            else {
-                return old.union(&new).cloned().collect();
-            }
-        }
-        // insert
-        (None, Some(new)) => {
-            new.members.iter().map(|member| *member).collect::<HashSet<i64>>()
-        }
-        // delete
-        (Some(old), None) => {
-            old.members.iter().map(|member| *member).collect::<HashSet<i64>>()
-        }
-        _ => HashSet::new(),
-    }
-}
+// pub fn get_user_ids_from_chat(old: Option<&Chat>, new: Option<&Chat>) -> HashSet<i64> {
+//     match (old, new) {
+//         (Some(old), Some(new)) => {
+//             let old = old.members.iter().map(|member| *member).collect::<HashSet<i64>>();
+//             let new = new.members.iter().map(|member| *member).collect::<HashSet<i64>>();
+//             if old == new {
+//                 return HashSet::new();
+//             }
+//             else {
+//                 return old.union(&new).cloned().collect();
+//             }
+//         }
+//         // insert
+//         (None, Some(new)) => {
+//             new.members.iter().map(|member| *member).collect::<HashSet<i64>>()
+//         }
+//         // delete
+//         (Some(old), None) => {
+//             old.members.iter().map(|member| *member).collect::<HashSet<i64>>()
+//         }
+//         _ => HashSet::new(),
+//     }
+// }

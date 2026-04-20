@@ -1182,8 +1182,9 @@
       let chats = [];
       let currentUser;
       let sessionToken = sessionStorage.getItem("chat_token");
+      const savedActiveChatId = Number(sessionStorage.getItem("active_chat_id"));
       let authMode = "signin";
-      let activeChatId = null;
+      let activeChatId = Number.isFinite(savedActiveChatId) && savedActiveChatId > 0 ? savedActiveChatId : null;
       let selectedFiles = [];
       let previewObjectUrl;
       let heartbeatTimer;
@@ -1305,6 +1306,36 @@
         document.querySelectorAll(".signin-only").forEach((element) => {
           element.hidden = isSignup;
         });
+      };
+
+      const openAppSession = (user) => {
+        currentUser = user;
+        if (currentUser) {
+          usersById.set(currentUser.id, currentUser);
+        }
+        accountEmail.textContent = currentUser?.email ?? "Signed in";
+        accountMenuEmail.textContent = currentUser?.email ?? "Signed in";
+        loginScreen.style.display = "none";
+        appScreen.classList.add("active");
+        connectEvents();
+        startHeartbeat();
+        refreshChats();
+      };
+
+      const restoreSession = () => {
+        if (!sessionToken) {
+          return false;
+        }
+
+        const user = decodeTokenUser(sessionToken);
+        if (!user) {
+          sessionStorage.removeItem("chat_token");
+          sessionToken = null;
+          return false;
+        }
+
+        openAppSession(user);
+        return true;
       };
 
       const openChatDrawer = () => {
@@ -1565,6 +1596,7 @@
         chats = chats.filter((item) => item.id !== chat.id);
         if (activeChatId === chat.id) {
           activeChatId = null;
+          sessionStorage.removeItem("active_chat_id");
           activeChatTitle.textContent = "";
           activeChatSubtitle.textContent = "";
           updateActiveChatPresence();
@@ -1579,6 +1611,7 @@
 
       const setActiveChat = (chat) => {
         activeChatId = chat.id;
+        sessionStorage.setItem("active_chat_id", String(chat.id));
         activeChatTitle.textContent = chat.chatname;
         updateActiveChatSubtitle();
         updateActiveChatPresence();
@@ -1602,6 +1635,7 @@
           chats = data.map(normalizeChat);
           if (activeChatId && !chats.some((chat) => chat.id === activeChatId)) {
             activeChatId = null;
+            sessionStorage.removeItem("active_chat_id");
             activeChatTitle.textContent = "";
             activeChatSubtitle.textContent = "";
             updateActiveChatPresence();
@@ -1611,9 +1645,18 @@
             renderPendingFiles();
             renderMessages();
           }
+          const activeChat = activeChatId
+            ? chats.find((chat) => chat.id === activeChatId)
+            : null;
           renderChats();
           updateActiveChatSubtitle();
           updateActiveChatPresence();
+          if (activeChat && !messageForm.hidden) {
+            return;
+          }
+          if (activeChat) {
+            setActiveChat(activeChat);
+          }
         }
       }
 
@@ -1724,6 +1767,7 @@
         }
 
         sessionStorage.removeItem("chat_token");
+        sessionStorage.removeItem("active_chat_id");
         sessionToken = null;
         currentUser = null;
         chats = [];
@@ -1916,17 +1960,7 @@
         if (response.ok) {
           sessionToken = data.token;
           sessionStorage.setItem("chat_token", sessionToken);
-          currentUser = decodeTokenUser(sessionToken);
-          if (currentUser) {
-            usersById.set(currentUser.id, currentUser);
-          }
-          accountEmail.textContent = currentUser?.email ?? email;
-          accountMenuEmail.textContent = currentUser?.email ?? email;
-          loginScreen.style.display = "none";
-          appScreen.classList.add("active");
-          connectEvents();
-          startHeartbeat();
-          refreshChats();
+          openAppSession(decodeTokenUser(sessionToken));
         } else {
           await askConfirm(data?.error || (isSignup ? "Sign up failed" : "Wrong password or wrong email"), {
             title: isSignup ? "Sign up failed" : "Sign in failed",
@@ -2089,8 +2123,10 @@
         refreshChats();
       });
 
-      renderChats();
-      renderMessages();
+      if (!restoreSession()) {
+        renderChats();
+        renderMessages();
+      }
     </script>
   </body>
 </html>
